@@ -7,7 +7,7 @@ tags: [infra, deploy, nginx, docker, red]
 related:
   - "[[_index]]"
   - "[[n8n-sync-y-gotchas]]"
-updated: 2026-10-25
+updated: 2026-12-19
 owner: dueño del repo
 ---
 
@@ -29,6 +29,12 @@ n8n (`10.0.0.5`).
 (9043) y `redis-trading`, en la red `infra_shared` (externa, creada a mano).
 El compose de n8n (fuera de este repo) declara una red con el **mismo nombre**
 `infra_shared` pero es una red bridge local distinta (NetworkID distinto).
+
+Desde el 2026-12-19 `postgres-trading` se publica **solo en la IP privada**
+(`10.0.0.6:9043:5432`), no en todas las interfaces: la credencial `Postgres trading`
+de n8n entra por `10.0.0.6:9043` (n8n no comparte red de Docker con esta base), así
+que no puede ir a `127.0.0.1`. El deploy de GitHub Actions **no** recrea la base:
+un cambio de puertos se aplica a mano con `docker compose up -d postgres-trading`.
 
 ## Migración 2026-08-20 (fsn1 -> hel1) — qué pasó y aprendizajes
 
