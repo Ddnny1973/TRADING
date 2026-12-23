@@ -853,3 +853,21 @@ Números y método en `docs/analisis-bot/10-historial-apis-seguimiento.md`.
   RUNNING y marca huérfanas. Si Binance falla responde 502, nunca "limpio".
 - `scripts/seguimiento_diario.py` resume el día (solo GET) y lo corre la tarea programada
   `seguimiento-diario-trading` de PC1. nginx rechaza (403) el User-Agent por defecto de Python.
+
+## Cierres que no abandonan posiciones (2026-12-23, v1.20.0)
+
+(sesión «PC1 - Bot monetización y efectividad», local_d3476b6c-8edd-4cc7-96cf-96328790582b)
+
+- **Re-centrado fallido:** si `create_grid` rechaza al hijo, el padre vuelve a RUNNING y se
+  cierra a mercado con motivo `RECENTER_FAILED`. Antes quedaba CANCELED con la posición abierta.
+- **`_close_position`:** primero `reduceOnly`. Solo ante el rechazo `-2022` relee la posición y
+  repite sin `reduceOnly` por la cantidad exacta. Con un timeout u otro error NO se usa ese
+  respaldo: la primera orden pudo ejecutarse y la segunda abriría una posición contraria.
+- **Posición ilegible ≠ posición cero:** si Binance no responde, el grid sigue RUNNING y se
+  reintenta; ya no se da por cerrado.
+- **Eventos nuevos en `bot_health_events`:** `CLOSE_FAILED` (con código y texto de Binance),
+  `RECENTER_FAILED` y `ZOMBIE_ORDERS`. `RESIDUAL_POSITION` relee hasta 4 veces antes de avisar.
+- **WF2:** con el kill-switch activo no avisa ni relanza WF1 cada 15 min. Queda el aviso de la
+  corrida de WF1 de cada 4 h. Si no se puede consultar el estado, actúa como antes.
+- **Hipótesis descartadas ese día:** pausa por par tras pérdida (doc 11) y rebote tras caídas
+  (doc 12). Van cinco ideas de estrategia sin ventaja demostrada, además de los ajustes del grid.

@@ -1,7 +1,7 @@
 ---
 title: "Rebote tras caídas bruscas (cascadas de liquidación): criterios y resultado"
 type: analisis
-status: criterios escritos antes de correr
+status: probada — no pasa, línea cerrada
 started: 2026-12-23
 updated: 2026-12-23
 related: ["07-seguimiento-tendencia.md", "08-funding-cubierto.md", "09-funding-senal.md"]
@@ -45,3 +45,52 @@ Se aprueba solo si se cumple TODO:
 6. La cartera rinde ≥ 10 % anual con drawdown ≤ 25 % en los 4 años.
 
 Si falla, se cierra la línea sin ajustar parámetros.
+
+## 2. Resultado (2026-12-23): NO pasa
+
+304 pares. Rendimiento neto por operación, promediado por día de entrada.
+
+| Variante | Desarrollo (3 años) | t | Reservado (último año) | t |
+|---|---|---|---|---|
+| **Base** | **−0,42 %** | −0,43 | **+4,23 %** | 2,41 |
+| Caída 7 % | +0,07 % | 0,14 | +2,25 % | 1,78 |
+| Caída 15 % | −1,01 % | −0,41 | +4,52 % | 1,75 |
+| Ventana 2 h | −0,99 % | −0,73 | +1,52 % | 0,93 |
+| Ventana 8 h | −0,31 % | −0,36 | +0,08 % | 0,05 |
+| Salida 12 h | +0,13 % | 0,15 | +2,04 % | 1,41 |
+| Salida 48 h | +0,77 % | 0,56 | +4,46 % | 1,78 |
+| Sin filtro de volumen | −0,46 % | −0,64 | +0,64 % | 0,66 |
+| Volumen x3 | −1,75 % | −1,30 | +2,33 % | 1,21 |
+| Placebo (+7 días) | −0,09 % | −0,14 | +0,51 % | 0,43 |
+| Espejo (vender subidas) | +0,10 % | 0,21 | +1,24 % | 1,17 |
+
+| Cartera de 1.000 USD | Final | Anual | Drawdown |
+|---|---|---|---|
+| 4 años | 2.417 | +24,7 % | 49,2 % |
+| Desarrollo | 1.024 | +0,8 % | 35,7 % |
+| Reservado | 2.360 | +136 % | 32,1 % |
+
+| Criterio | Resultado |
+|---|---|
+| 1. Desarrollo > 0 con t ≥ 2,5 | ❌ −0,42 %, t −0,43 |
+| 2. Reservado > 0 | ✅ +4,23 % |
+| 3. 7 de 8 vecinos > 0 | ❌ 3 de 8 |
+| 4. Sin los 5 mejores días > 0 | ❌ −1,41 % |
+| 5. Supera al placebo en ambos tramos | ❌ en desarrollo no |
+| 6. ≥ 10 % anual con drawdown ≤ 25 % | ❌ drawdown 49 % |
+
+**La trampa:** quien mire solo el último año ve +136 %. Los tres años anteriores dan
+≈ 0. Además, SIREN y LAB suman ≈ 78 % de la ganancia bruta de ese año: son monedas
+pequeñas y muy manipulables, donde 10 bps de slippage es optimista.
+
+**Límites:** no están los pares retirados antes de armar la caché, que tienden a
+caer sin rebotar (el sesgo favorece a la estrategia, y aun así falla); sin funding;
+el 11-nov-2026 cierra los datos.
+
+## 3. Observación posterior (no es evidencia)
+
+En desarrollo la media por operación es +2,9 % y por día −0,4 %, porque unos pocos
+días de caída general traen muchas operaciones buenas (el 2025-02-03, 22 pares con
++25 % de media). Puede que solo reboten las caídas de TODO el mercado. Se vio
+después de mirar los datos y son muy pocos días: probarlo exigiría criterios nuevos
+y datos que aún no existen (desde el 2026-11-11). No se usa para decidir.
