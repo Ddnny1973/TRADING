@@ -18,6 +18,7 @@ from app.core.config import settings
 from app.database.connection import init_db, postgres_engine
 from app.services.dashboard_data import build_dashboard_data, render_dashboard_html
 from app.services.account_summary import build_income_summary, MAX_LOOKBACK_DAYS as MAX_INCOME_LOOKBACK_DAYS
+from app.services.exposure import ExposureUnavailable, build_exposure
 from app.schemas.grid_schema import GridRequest, GridResponse, GridDetailResponse, GridPnlResponse, GridCloseCheckResponse, MarketAnalysisResponse, AutoParamsResponse, AutoParamsParams
 from app.auto_params import auto_derive_params
 from app.config_auto_params import MAX_RISK_PCT, LEVELS_BOUNDS, LEVERAGE_BOUNDS, SYMBOL_CACHE_TTL_SECONDS, capped_balance
@@ -60,7 +61,7 @@ grid_service = GridService()
 
 # Marcador de versión del código: visible en /health y /auto-params para
 # verificar remotamente qué build está corriendo (sin acceso a logs)
-CODE_VERSION = "v1.18.0-a2-microcapital"
+CODE_VERSION = "v1.19.0-exposure"
 
 # Cache de respuestas completas de /auto-params: (balance_bucket, symbol) → (ts, result)
 _auto_params_cache: dict = {}
@@ -181,6 +182,19 @@ async def account_income_summary(days: int = 30):
     summary = await build_income_summary(grid_service.binance, days)
     _income_summary_cache[days] = (time.time(), summary)
     return summary
+
+
+@app.get("/api/v1/account/exposure", tags=["Monitoring"])
+async def account_exposure():
+    """
+    Posiciones y órdenes abiertas reales en Binance, cruzadas con los grids
+    RUNNING. `orphan=true` marca inventario u órdenes que ningún grid vigila.
+    Solo lectura. Si Binance no responde devuelve 502, nunca una cuenta "limpia".
+    """
+    try:
+        return await build_exposure(grid_service)
+    except ExposureUnavailable as e:
+        raise HTTPException(status_code=502, detail=str(e))
 
 
 # ==========================================

@@ -7,7 +7,7 @@ tags: [decisiones, ia, alcance]
 related:
   - "[[_index]]"
   - "[[n8n-sync-y-gotchas]]"
-updated: 2026-11-27
+updated: 2026-12-23
 owner: dueño del repo
 ---
 
@@ -788,7 +788,7 @@ TAKE_PROFIT con **+3,059 USD** y las alertas pararon.
 5. Misma familia: el re-centrado fallido (doc 06 §4) y el residual de ETH dejan inventario
    sin dueño.
 
-## Bug del aviso "GRID CERRADO": falla y bloquea el relanzamiento de T10 (detectado y arreglado el 2026-11-27; falta verificarlo en un cierre real)
+## Bug del aviso "GRID CERRADO": falla y bloquea el relanzamiento de T10 (arreglado el 2026-11-27; verificado el 2026-12-23)
 
 **Síntoma.** Cada ciclo de WF2 que cierra un grid por `check-close` termina en `error` en el
 nodo `Notify: Grid Closed` (Telegram) con `ExpressionError: invalid syntax`. Visto el
@@ -833,6 +833,23 @@ Verificación hecha: el archivo conserva sus saltos de línea (CRLF) y las conex
 cambian el texto del aviso y `onError` en esos 6 nodos (7 líneas). Al mergear, el push a `main`
 sincronizó solo WF2 con producción (`n8n-sync.yml`, éxito) y no desplegó el backend.
 Comprobado en n8n: `updatedAt` 2026-11-27 01:29 UTC, el aviso con `\\n` y `onError` en los
-6 nodos de Telegram. **Pendiente:** confirmar en el siguiente cierre real que la ejecución de
-WF2 queda en `success`, llega el mensaje "GRID CERRADO" y aparece una ejecución de WF1. Al volver a funcionar el relanzamiento, WF1 usará su chat de respaldo
+6 nodos de Telegram. **Verificado en un cierre real** (SKYAI,
+2026-12-23 07:56 UTC): el mensaje "GRID CERRADO" salió y lanzó WF1. Queda un defecto menor: muestra
+"PnL Total: N/A". Al volver a funcionar el relanzamiento, WF1 usará su chat de respaldo
 (`1060878323`), porque WF2 no le pasa `chatId`; conviene confirmar que es el chat deseado.
+
+## Estado al 2026-12-23: historial sin ventaja, kill-switch y grid de ENA sin dueño
+
+Sesión «PC1 - Bot monetización y efectividad» (`local_d3476b6c-8edd-4cc7-96cf-96328790582b`).
+Números y método en `docs/analisis-bot/10-historial-apis-seguimiento.md`.
+
+- 33 operaciones en vivo desde el 2026-10-27: +4,68 USD, t = 0,41; sin la mejor, −0,58. Repetidas
+  con velas de mainnet: ≈ −5,5. **No se pasa a dinero real.**
+- **El kill-switch no se rearma solo.** Si salta por pérdida diaria, `/reanudar` antes de las
+  00:00 UTC lo vuelve a disparar en el primer ciclo, porque suma los cierres del día UTC.
+- Un grid `CANCELED` sin fila en `historical_grid_logs` indica inventario posiblemente huérfano
+  (ENA `982a386d`, 2026-12-05). Compatible con el re-centrado fallido del doc 06 §4; sin arreglar.
+- `GET /api/v1/account/exposure` (v1.19.0) cruza posiciones y órdenes de Binance con los grids
+  RUNNING y marca huérfanas. Si Binance falla responde 502, nunca "limpio".
+- `scripts/seguimiento_diario.py` resume el día (solo GET) y lo corre la tarea programada
+  `seguimiento-diario-trading` de PC1. nginx rechaza (403) el User-Agent por defecto de Python.
