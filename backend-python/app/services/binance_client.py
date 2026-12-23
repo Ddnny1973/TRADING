@@ -895,6 +895,16 @@ class BinanceClient:
         result = await self._signed_request("GET", "/fapi/v2/account", {})
         return result if isinstance(result, dict) else None
 
+    async def get_all_positions(self) -> Optional[List[Dict[str, Any]]]:
+        """GET /fapi/v2/positionRisk de todos los símbolos (incluye los que están en 0)."""
+        result = await self._signed_request("GET", "/fapi/v2/positionRisk", {})
+        return result if isinstance(result, list) else None
+
+    async def get_all_open_orders(self) -> Optional[List[Dict[str, Any]]]:
+        """GET /fapi/v1/openOrders de toda la cuenta (peso 40 en Binance)."""
+        result = await self._signed_request("GET", "/fapi/v1/openOrders", {})
+        return result if isinstance(result, list) else None
+
     async def get_open_orders(self, symbol: str) -> Optional[List[Dict[str, Any]]]:
         """
         Get all open orders for a symbol in a single request.

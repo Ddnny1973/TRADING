@@ -8,7 +8,7 @@ related:
   - "[[infra-multi-servidor]]"
   - "[[n8n-sync-y-gotchas]]"
   - "[[decisiones-tecnicas]]"
-updated: 2026-11-27
+updated: 2026-12-23
 owner: dueño del repo
 ---
 
@@ -62,7 +62,7 @@ memoria de sesiones de IA y no estaba escrito en ningún archivo del repo.
   squash y la higiene de ramas. Desde 2026-11-25 también la búsqueda de estrategia (docs
   06–09, sin ventaja), el incidente del cierre fallido `-2022` (grid HYPE, resuelto el
   2026-11-27) y el bug del aviso "GRID CERRADO", que bloquea el relanzamiento (T10; arreglado el
-  2026-11-27, falta verificarlo en un cierre real).
+  2026-11-27, verificado el 2026-12-23) y el estado al 2026-12-23.
 - [[analisis-bot-monitoreo]] — línea de trabajo en curso: diseño de tablas
   de monitoreo en Postgres (`grid_cycles`, `pnl_snapshots`) para poder medir
   rentabilidad real del bot antes de decidir el paso a dinero real, más el
@@ -105,6 +105,8 @@ memoria de sesiones de IA y no estaba escrito en ningún archivo del repo.
   estable pero pequeño y en descenso (ETH siempre dentro +4,6 %/año, drawdown
   0,6 %; último año +1,2 %). Elegir monedas por funding alto no mejora y añade
   riesgo de inversión del funding. No se implementa; resume las tres hipótesis.
+  `10-historial-apis-seguimiento.md` (2026-12-23) — el historial en vivo no demuestra ventaja
+  (33 operaciones, t = 0,41), qué APIs faltan, seguimiento diario y orden de trabajo.
   `09-funding-senal.md` (2026-11-17) — funding extremo como señal de dirección
   (`python -m app.backtest.fundsig`), con criterios de aprobación fijados antes
   de correr: no pasa (5 de 7). El +25 % de la base sale casi todo de una sola
