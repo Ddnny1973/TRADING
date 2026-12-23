@@ -80,7 +80,7 @@ Si falla, se cierra la línea sin ajustar parámetros.
 | 6. ≥ 10 % anual con drawdown ≤ 25 % | ❌ drawdown 49 % |
 
 **La trampa:** quien mire solo el último año ve +136 %. Los tres años anteriores dan
-≈ 0. Además, SIREN y LAB suman ≈ 78 % de la ganancia bruta de ese año: son monedas
+≈ 0. Además, SIREN y LAB suman ≈ 78 % de la suma neta de retornos de ese año: son monedas
 pequeñas y muy manipulables, donde 10 bps de slippage es optimista.
 
 **Límites:** no están los pares retirados antes de armar la caché, que tienden a
