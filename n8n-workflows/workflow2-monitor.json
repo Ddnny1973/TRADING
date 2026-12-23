@@ -42,7 +42,7 @@
     {
       "parameters": {
         "chatId": "={{ $json.chatId }}",
-        "text": "={{ '🔒 GRID CERRADO - ' + $json.grid.symbol + '\\n\\n📌 Motivo: ' + ($json.triggered === 'STOP_LOSS' ? '❌ Stop Loss' : $json.triggered === 'TAKE_PROFIT' ? '✅ Take Profit' : $json.triggered === 'EXPIRED' ? '⏰ Expiración' : $json.triggered === 'OUT_OF_RANGE' ? '📉 Precio fuera de rango' : $json.triggered === 'MAX_POSITION' ? '⚖️ Posición neta excedida' : $json.triggered === 'RECONCILIATION_FAILED' ? '👻 Órdenes sin confirmar en Binance' : '🤷 Manual') + '\\n📊 PnL Total: ' + ($json.grid.total_pnl || 'N/A') + ' USDT\\n🆔 Grid ID: ' + $json.grid.id + '\\n✨ Ciclos: ' + ($json.grid.cycles_completed || '0') }}",
+        "text": "={{ '🔒 GRID CERRADO - ' + $json.grid.symbol + '\\n\\n📌 Motivo: ' + ($json.triggered === 'STOP_LOSS' ? '❌ Stop Loss' : $json.triggered === 'TAKE_PROFIT' ? '✅ Take Profit' : $json.triggered === 'EXPIRED' ? '⏰ Expiración' : $json.triggered === 'OUT_OF_RANGE' ? '📉 Precio fuera de rango' : $json.triggered === 'MAX_POSITION' ? '⚖️ Posición neta excedida' : $json.triggered === 'RECENTER_FAILED' ? '🔁 Re-centrado fallido (posición cerrada)' : $json.triggered === 'RECONCILIATION_FAILED' ? '👻 Órdenes sin confirmar en Binance' : '🤷 Manual') + '\\n📊 PnL Total: ' + ($json.grid.total_pnl ?? 'N/A') + ' USDT\\n🆔 Grid ID: ' + $json.grid.id + '\\n✨ Ciclos: ' + ($json.grid.cycles_completed || '0') }}",
         "additionalFields": {}
       },
       "id": "558ca711-6c09-4e04-8302-5bd2a3263ec0",
@@ -655,6 +655,59 @@
         -912,
         768
       ]
+    },
+    {
+      "parameters": {
+        "url": "={{ $env.BACKEND_URL }}/api/v1/kill-switch",
+        "options": {
+          "timeout": 15000
+        }
+      },
+      "id": "f500b429-2874-4e70-beb6-6386f657898e",
+      "name": "Estado kill-switch",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        -1024,
+        416
+      ],
+      "executeOnce": true,
+      "alwaysOutputData": true,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "cond_kill_switch",
+              "leftValue": "={{ $json.active === true }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "cad83fd5-662f-447e-89ad-a4db0f75d801",
+      "name": "IF: Kill-switch activo?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        -848,
+        416
+      ]
     }
   ],
   "pinData": {
@@ -895,7 +948,7 @@
         ],
         [
           {
-            "node": "Split Chat IDs (No Running Grids)",
+            "node": "Estado kill-switch",
             "type": "main",
             "index": 0
           }
@@ -1075,6 +1128,35 @@
         [
           {
             "node": "Monitor cycle complete",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Estado kill-switch": {
+      "main": [
+        [
+          {
+            "node": "IF: Kill-switch activo?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IF: Kill-switch activo?": {
+      "main": [
+        [
+          {
+            "node": "Monitor cycle complete",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Split Chat IDs (No Running Grids)",
             "type": "main",
             "index": 0
           }

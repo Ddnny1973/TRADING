@@ -42,6 +42,7 @@ def memory_db(monkeypatch, tmp_path):
 def make_service(monkeypatch):
     service = GridService()
     monkeypatch.setattr(service.binance, "cancel_all_open_orders", AsyncMock(return_value=True))
+    monkeypatch.setattr(service.binance, "get_open_orders", AsyncMock(return_value=[]))
     monkeypatch.setattr(service.binance, "get_position", AsyncMock(return_value={"positionAmt": "0"}))
     monkeypatch.setattr(service.binance, "place_market_close", AsyncMock(return_value={"orderId": "x"}))
     monkeypatch.setattr(service.binance, "get_mark_price", AsyncMock(return_value={"price": "50000"}))

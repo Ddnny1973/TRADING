@@ -112,6 +112,8 @@ class GridDetailResponse(GridResponse):
     """Schema for grid response including its orders"""
 
     orders: list[OrderResponse] = []
+    # Resultado final; solo en la respuesta que cierra el grid (aviso de WF2).
+    total_pnl: Optional[float] = None
     # Transient reconciliation fields set by refresh_order_status() — not
     # persisted columns, only present on POST /grids/{id}/refresh responses.
     refresh_status: Optional[str] = None  # "ok" | "unreconciled" | "auto_canceled" | "auto_cancel_failed"

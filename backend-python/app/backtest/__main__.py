@@ -59,6 +59,8 @@ def main(argv=None) -> int:
     ap.add_argument("--regime-interval", help="velas del ER de régimen (por defecto 4h, como producción)")
     ap.add_argument("--regime-er", type=float, help="umbral de ER de régimen (por defecto 0.35)")
     ap.add_argument("--regime-strikes", type=int, help="ciclos seguidos en tendencia antes de actuar")
+    ap.add_argument("--loss-cooldown", type=float, default=0.0,
+                    help="horas sin relanzar un par tras cerrar con pérdida (doc 11)")
     ap.add_argument("--fill-mode", choices=["through", "touch"], default="through")
     ap.add_argument("--slippage-bps", type=float, default=3.0)
     ap.add_argument("--no-kill-switch", action="store_true")
@@ -110,7 +112,7 @@ def main(argv=None) -> int:
         stop_loss_pct=args.sl_pct, take_profit_pct=args.tp_pct, er_max_tradeable=args.er_max,
         out_of_range_policy=args.policy, max_recenters=args.max_recenters,
         fill_mode=args.fill_mode, slippage_bps=args.slippage_bps,
-        kill_switch=not args.no_kill_switch,
+        kill_switch=not args.no_kill_switch, loss_cooldown_hours=args.loss_cooldown,
         regime_action=args.regime_action, regime_interval=args.regime_interval,
         regime_er_threshold=args.regime_er, regime_strikes=args.regime_strikes,
     )

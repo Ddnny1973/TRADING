@@ -45,6 +45,12 @@ logger = logging.getLogger(__name__)
 
 _BATCH_SIZE = 5
 _INTER_BATCH_DELAY_SECONDS = 0.5
+
+# Cierre de posición: código de Binance para "ReduceOnly Order is rejected" y
+# relecturas de la posición mientras el exchange la actualiza.
+_REDUCE_ONLY_REJECTED = -2022
+_POSITION_SETTLE_READS = 4
+_POSITION_SETTLE_DELAY_SECONDS = 1.0
 _TERMINAL_ORDER_STATUSES = {"FILLED", "CANCELED", "REJECTED", "EXPIRED"}
 _MAX_REFRESH_FAILURES = 6  # consecutive unreconciled refresh cycles before auto-cancel (~30 min at 5 min/cycle)
 
@@ -247,17 +253,15 @@ class GridService:
         # automatically instead of failing — this is common after cancel_grid
         # leaves a tiny dust position due to rounding.
         if grid_mode == "NEUTRAL":
-            position = await self.binance.get_position(symbol)
-            position_amt = Decimal(position["positionAmt"]) if position else Decimal("0")
+            position_amt = await self._read_position_amt(symbol)
+            if position_amt is None:
+                raise ValueError(f"Could not read position for {symbol} — grid not created")
             if position_amt != 0:
-                close_result = await self.binance.place_market_close(symbol, position_amt)
-                if close_result:
+                if await self._close_position(symbol, position_amt, parent_grid_id):
                     logger.info(
                         f"Closed residual position {position_amt} {symbol} before creating NEUTRAL grid"
                     )
-                    # Re-check after close
-                    position = await self.binance.get_position(symbol)
-                    position_amt = Decimal(position["positionAmt"]) if position else Decimal("0")
+                    position_amt = await self._settled_position_amt(symbol)
                 if position_amt != 0:
                     raise ValueError(
                         f"Cannot create NEUTRAL grid for {symbol}: existing position {position_amt} != 0 "
@@ -1325,9 +1329,15 @@ class GridService:
         recenter_price = parent_pnl["current_price"] if parent_pnl else None
 
         # 1) Cancel open orders, keep inventory (no market close).
-        ok = await self.binance.cancel_all_open_orders(symbol)
+        ok = await self._cancel_orders_verified(symbol, grid_id)
         if not ok:
             raise ValueError(f"Could not cancel open orders for {symbol} — récentrage aborted")
+
+        # Leer la posición ANTES de tocar el estado: si Binance no responde, el
+        # grid sigue RUNNING y WF2 lo reintenta en el próximo ciclo.
+        position_amt = await self._read_position_amt(symbol)
+        if position_amt is None:
+            raise ValueError(f"Could not read position for {symbol} — récentrage aborted")
 
         # Mark old grid CANCELED + record RECENTERED closure (with parent link for the NEW grid).
         conn = get_sqlite_connection()
@@ -1342,10 +1352,6 @@ class GridService:
             conn.close()
 
         # 2) Inherited inventory direction picks the new grid_mode.
-        position_amt = Decimal("0")
-        position = await self.binance.get_position(symbol)
-        if position:
-            position_amt = Decimal(str(position.get("positionAmt", "0")))
         if position_amt > 0:
             mode = "LONG"
         elif position_amt < 0:
@@ -1354,21 +1360,39 @@ class GridService:
             mode = "NEUTRAL"
 
         # 3+4) Recompute bounds and create the new grid around current price.
-        new_grid = await self.create_grid(
-            symbol=symbol,
-            levels=grid["levels"],
-            grid_type=grid.get("grid_type") or "PERCENTAGE",
-            quantity_per_order=float(grid.get("quantity_per_order") or 0),
-            stop_loss=float(grid["stop_loss"]) if grid.get("stop_loss") is not None else None,
-            take_profit=float(grid["take_profit"]) if grid.get("take_profit") is not None else None,
-            max_duration_hours=float(grid["max_duration_hours"]) if grid.get("max_duration_hours") is not None else None,
-            leverage=int(grid["leverage"]) if grid.get("leverage") is not None else None,
-            grid_mode=mode,
-            parent_grid_id=grid_id,
-            recenter_count=recenter_count + 1,
-            inherited_qty=position_amt if recenter_price is not None else None,
-            inherited_price=recenter_price,
-        )
+        try:
+            new_grid = await self.create_grid(
+                symbol=symbol,
+                levels=grid["levels"],
+                grid_type=grid.get("grid_type") or "PERCENTAGE",
+                quantity_per_order=float(grid.get("quantity_per_order") or 0),
+                stop_loss=float(grid["stop_loss"]) if grid.get("stop_loss") is not None else None,
+                take_profit=float(grid["take_profit"]) if grid.get("take_profit") is not None else None,
+                max_duration_hours=float(grid["max_duration_hours"]) if grid.get("max_duration_hours") is not None else None,
+                leverage=int(grid["leverage"]) if grid.get("leverage") is not None else None,
+                grid_mode=mode,
+                parent_grid_id=grid_id,
+                recenter_count=recenter_count + 1,
+                inherited_qty=position_amt if recenter_price is not None else None,
+                inherited_price=recenter_price,
+            )
+        except Exception as e:
+            # El hijo no nació (paso bajo el piso de comisiones, kill-switch,
+            # margen...) y el padre ya está CANCELED: sin esto el inventario queda
+            # abierto sin que nadie lo vigile (ENA, 2026-12-05). Se devuelve el
+            # padre a RUNNING y se cierra por la vía normal; si el cierre también
+            # falla, sigue RUNNING y WF2 lo reintenta.
+            logger.error(f"Grid {grid_id} ({symbol}): re-centrado fallido, se cierra la posición: {e}")
+            self._set_grid_column(grid_id, "status", "RUNNING")
+            self._log_bot_health_event(
+                "RECENTER_FAILED", grid_id, symbol, "critical",
+                f"Re-centrado fallido de {symbol} con posición {position_amt}: {e}",
+                {"error": str(e), "position_amt": str(position_amt)},
+            )
+            closed_grid = await self.cancel_grid(
+                grid_id, trigger_condition="RECENTER_FAILED", failure_reason=str(e))
+            return {"old_grid_id": grid_id, "new_grid_id": None, "symbol": symbol,
+                    "triggered": "RECENTER_FAILED", "reason": str(e), "grid": closed_grid}
 
         # 5) Record RECENTERED in grid_closures once the new grid exists, with
         # the parent's real marked PnL (it used to be a hard-coded "0", which
@@ -1404,6 +1428,80 @@ class GridService:
             "triggered": "RECENTERED",
         }
 
+    async def _cancel_orders_verified(self, symbol: str, grid_id: str) -> bool:
+        """
+        Cancela todas las órdenes del símbolo y COMPRUEBA que no quede ninguna.
+
+        En el demo, DELETE /allOpenOrders respondió 200 dejando órdenes vivas
+        (incidente HYPE, 2026-11-23); las que sobrevivan se cancelan por ID. Si
+        aun así queda alguna se avisa con ZOMBIE_ORDERS, sin frenar el cierre de
+        la posición, que es lo urgente. False solo si falla la cancelación masiva.
+        """
+        if not await self.binance.cancel_all_open_orders(symbol):
+            return False
+        survivors = await self.binance.get_open_orders(symbol)
+        if survivors:
+            for order in survivors:
+                await self.binance.cancel_order(symbol, order["orderId"])
+            survivors = await self.binance.get_open_orders(symbol)
+        if survivors is None:
+            logger.warning(f"{symbol}: no se pudo verificar la cancelación de órdenes")
+        elif survivors:
+            ids = [str(o["orderId"]) for o in survivors]
+            message = f"{len(ids)} órdenes de {symbol} siguen vivas tras cancelar: {', '.join(ids)}"
+            logger.critical(message)
+            self._log_bot_health_event("ZOMBIE_ORDERS", grid_id, symbol, "critical",
+                                       message, {"order_ids": ids})
+        return True
+
+    async def _read_position_amt(self, symbol: str) -> Optional[Decimal]:
+        """positionAmt neto; None si Binance no respondió (distinto de 'sin posición')."""
+        position = await self.binance.get_position(symbol)
+        return Decimal(str(position.get("positionAmt", "0"))) if position else None
+
+    async def _settled_position_amt(self, symbol: str) -> Optional[Decimal]:
+        """
+        Posición tras un cierre, releyendo mientras no sea 0: justo después de la
+        orden, Binance puede devolver todavía la posición anterior.
+        """
+        amt = None
+        for attempt in range(_POSITION_SETTLE_READS):
+            if attempt:
+                await asyncio.sleep(_POSITION_SETTLE_DELAY_SECONDS)
+            amt = await self._read_position_amt(symbol)
+            if amt == 0:
+                break
+        return amt
+
+    async def _close_position(self, symbol: str, position_amt: Decimal, grid_id: str) -> bool:
+        """
+        Cierra la posición a mercado con reduceOnly. Solo si Binance lo RECHAZA
+        con -2022 (la orden no se ejecutó) y la posición sigue abierta, repite
+        sin reduceOnly por la cantidad exacta releída: es lo único que cerró el
+        corto de HYPE el 2026-11-27. Ante un timeout u otro error no se usa el
+        respaldo: la primera orden pudo ejecutarse y la segunda abriría una
+        posición contraria.
+        """
+        if await self.binance.place_market_close(symbol, position_amt):
+            return True
+        error = self.binance.last_close_error or {}
+        remaining = await self._settled_position_amt(symbol)
+        if remaining == 0:
+            return True
+        same_side = remaining is not None and (remaining > 0) == (position_amt > 0)
+        if error.get("code") == _REDUCE_ONLY_REJECTED and same_side:
+            logger.warning(f"{symbol}: reduceOnly rechazado (-2022); cierre sin reduceOnly por {remaining}")
+            if await self.binance.place_market_close(symbol, remaining, reduce_only=False):
+                return True
+            error = self.binance.last_close_error or {}
+        self._log_bot_health_event(
+            "CLOSE_FAILED", grid_id, symbol, "critical",
+            f"No se pudo cerrar {remaining if remaining is not None else position_amt} {symbol}: "
+            f"{error.get('code')} {error.get('msg')}",
+            {"code": error.get("code"), "msg": error.get("msg"), "position_amt": str(remaining)},
+        )
+        return False
+
     async def cancel_grid(self, grid_id: str, trigger_condition: str = "MANUAL",
                          close_position: bool = True,
                          failure_reason: Optional[str] = None) -> Optional[Dict[str, Any]]:
@@ -1436,7 +1534,7 @@ class GridService:
             pass  # current price unavailable - log without PnL rather than failing the cancel
 
         # 1) Cancel ALL open orders on the symbol (LIMIT + PARTIALLY_FILLED)
-        ok = await self.binance.cancel_all_open_orders(grid["symbol"])
+        ok = await self._cancel_orders_verified(grid["symbol"], grid_id)
         if not ok:
             raise ValueError(
                 f"Could not cancel open orders for {grid['symbol']} — grid NOT closed"
@@ -1444,11 +1542,14 @@ class GridService:
 
         # 2) Close the net position with MARKET reduceOnly
         if close_position:
-            position = await self.binance.get_position(grid["symbol"])
-            position_amt = Decimal(position["positionAmt"]) if position else Decimal("0")
+            position_amt = await self._read_position_amt(grid["symbol"])
+            if position_amt is None:
+                # Sin este dato el grid quedaría CANCELED con inventario sin dueño.
+                raise ValueError(
+                    f"Orders canceled but position of {grid['symbol']} could NOT be read — grid NOT closed"
+                )
             if position_amt != 0:
-                result = await self.binance.place_market_close(grid["symbol"], position_amt)
-                if not result:
+                if not await self._close_position(grid["symbol"], position_amt, grid_id):
                     raise ValueError(
                         f"Orders canceled but position {position_amt} {grid['symbol']} "
                         "could NOT be closed — manual intervention required"
@@ -1457,8 +1558,8 @@ class GridService:
         # 3) Persist state change locally + FIX 3: log to grid_closures
         position_amt_at_close = None
         if close_position:
-            position = await self.binance.get_position(grid["symbol"])
-            position_amt_at_close = str(position.get("positionAmt", "0")) if position else "0"
+            settled = await self._settled_position_amt(grid["symbol"]) if position_amt != 0 else Decimal("0")
+            position_amt_at_close = str(settled if settled is not None else 0)
             # T17: a residual position after closing is dangerous — today it is
             # only discovered when creating the *next* grid fails. Surface it
             # immediately: log CRITICAL + emit a bot_health_events entry.
@@ -1517,6 +1618,8 @@ class GridService:
         # 4) Log closure (PostgreSQL)
         closed_grid = self.get_grid(grid_id)
         self._log_grid_closure(closed_grid, final_pnl, trigger_condition)
+        if final_pnl:
+            closed_grid["total_pnl"] = round(float(final_pnl["total_pnl"]), 4)
         return closed_grid
 
     def _log_grid_closure(self, grid: Dict[str, Any], pnl: Optional[Dict[str, Any]],
@@ -1782,6 +1885,8 @@ class GridService:
                                 f"{recenter_result['new_grid_id']} ({recenter_result['grid_mode']})"
                             )
                             return {"grid": new_grid, "triggered": "RECENTERED"}
+                        if recenter_result and recenter_result.get("triggered") == "RECENTER_FAILED":
+                            return {"grid": recenter_result["grid"], "triggered": "RECENTER_FAILED"}
                         # RECENTER failed partway — fall back to close to avoid a stranded grid.
                         closed_grid = await self.cancel_grid(grid_id, trigger_condition="OUT_OF_RANGE")
                         return {"grid": closed_grid, "triggered": "OUT_OF_RANGE"}

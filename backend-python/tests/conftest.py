@@ -91,6 +91,12 @@ def skip_postgres_logging(monkeypatch):
     monkeypatch.setattr("app.services.grid_service.SessionLocal", None)
 
 
+@pytest.fixture(autouse=True)
+def no_settle_delay(monkeypatch):
+    """Las relecturas de posición tras un cierre no esperan en los tests."""
+    monkeypatch.setattr("app.services.grid_service._POSITION_SETTLE_DELAY_SECONDS", 0)
+
+
 @pytest.fixture
 def order_id_counter():
     return itertools.count(1000)

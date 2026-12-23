@@ -87,6 +87,7 @@ class Backtest:
         self.kill_switch_until: Optional[int] = None
         self.empty_cycles = 0
         self.stats: Dict[str, int] = {}
+        self.cooldown_until: Dict[str, int] = {}
 
     def _bump(self, key: str) -> None:
         self.stats[key] = self.stats.get(key, 0) + 1
@@ -136,7 +137,8 @@ class Backtest:
         ranked = viable or evaluated
 
         running_symbols = {g.symbol for g in self.running}
-        free = [e for e in ranked if e["symbol"] not in running_symbols]
+        free = [e for e in ranked if e["symbol"] not in running_symbols
+                and self.cooldown_until.get(e["symbol"], 0) <= now_ms]
         if not free:
             return None
         return {"selected": free[0], "top_3": ranked[:3], "passed_filters": len(volumes)}
@@ -205,6 +207,8 @@ class Backtest:
         self.realized_true += record.true_pnl
         self._book(record)
         self.running.remove(grid)
+        if self.cfg.loss_cooldown_hours and record.bot_pnl < 0:
+            self.cooldown_until[grid.symbol] = now_ms + int(self.cfg.loss_cooldown_hours * _HOUR_MS)
 
     def _atr_4h(self, symbol: str, now_ms: int) -> Optional[float]:
         klines = self.market.klines_asof(symbol, "4h", policy.ATR_PERIOD + 1, now_ms)

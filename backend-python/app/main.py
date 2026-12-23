@@ -61,7 +61,7 @@ grid_service = GridService()
 
 # Marcador de versión del código: visible en /health y /auto-params para
 # verificar remotamente qué build está corriendo (sin acceso a logs)
-CODE_VERSION = "v1.19.0-exposure"
+CODE_VERSION = "v1.20.0-safe-close"
 
 # Cache de respuestas completas de /auto-params: (balance_bucket, symbol) → (ts, result)
 _auto_params_cache: dict = {}
@@ -385,6 +385,8 @@ async def recenter_grid(grid_id: str):
         raise HTTPException(status_code=404, detail="Grid not found")
     if result.get("triggered") == "RECENTERED":
         return grid_service.get_grid(result["new_grid_id"])
+    if result.get("triggered") == "RECENTER_FAILED":
+        raise HTTPException(status_code=409, detail=f"Re-centrado fallido; el grid se cerró: {result['reason']}")
     raise HTTPException(status_code=400, detail="Grid is not RUNNING")
 
 

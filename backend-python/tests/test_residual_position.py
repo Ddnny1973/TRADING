@@ -29,10 +29,7 @@ def test_cancel_grid_emits_residual_position_event(client, mock_binance, monkeyp
     grid = _create_grid(client)
     # Position has amt 0.05 BEFORE the close (so place_market_close runs) and
     # the same residual AFTER the close (the market close did not flatten it).
-    mock_binance["get_position"].side_effect = [
-        {"positionAmt": "0.05"},
-        {"positionAmt": "0.05"},
-    ]
+    mock_binance["get_position"].return_value = {"positionAmt": "0.05"}
 
     events = []
 

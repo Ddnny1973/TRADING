@@ -27,6 +27,7 @@ class BinanceClient:
     """
 
     def __init__(self):
+        self.last_close_error: Optional[Dict[str, Any]] = None
         """Initialize Binance client"""
         self.security = BinanceSecurityManager(
             settings.BINANCE_API_KEY,
@@ -655,21 +656,34 @@ class BinanceClient:
             print(f"Error fetching position: {e}")
         return None
 
-    async def place_market_close(self, symbol: str, position_amt: Decimal) -> Optional[Dict[str, Any]]:
-        """
-        Close (reduce) a position with a MARKET order and reduceOnly flag.
+    @staticmethod
+    def _parse_error(error_text: str) -> Dict[str, Any]:
+        """{"code": -2022, "msg": ...} de Binance; code None si no es JSON (p. ej. un 502)."""
+        try:
+            body = json.loads(error_text)
+            return {"code": body.get("code"), "msg": body.get("msg")}
+        except (ValueError, AttributeError):
+            return {"code": None, "msg": error_text[:200]}
 
-        This ensures we cannot accidentally open a position in the opposite
-        direction if the net positionAmt is already zero.
+    async def place_market_close(self, symbol: str, position_amt: Decimal,
+                                 reduce_only: bool = True) -> Optional[Dict[str, Any]]:
+        """
+        Close (reduce) a position with a MARKET order.
+
+        reduceOnly ensures we cannot accidentally open a position in the
+        opposite direction if the net positionAmt is already zero.
 
         Args:
             symbol: Trading pair
             position_amt: Signed quantity (positive = long to sell, negative = short to buy)
+            reduce_only: False solo como respaldo cuando Binance rechaza
+                reduceOnly con -2022 (lo decide GridService._close_position)
 
         Returns:
-            Order response if successful, None otherwise
+            Order response if successful, None otherwise (motivo en last_close_error)
         """
         side = "SELL" if position_amt > 0 else "BUY"
+        self.last_close_error = None
         try:
             await self.time_sync.sync_if_stale()
             params = {
@@ -677,10 +691,11 @@ class BinanceClient:
                 "side": side,
                 "type": "MARKET",
                 "quantity": str(abs(position_amt)),
-                "reduceOnly": "true",
                 "timestamp": self.time_sync.get_adjusted_time(),
                 "recvWindow": settings.BINANCE_RECV_WINDOW,
             }
+            if reduce_only:
+                params["reduceOnly"] = "true"
             params["signature"] = self.security.generate_signature(params)
             url = f"{self.base_url}/fapi/v1/order"
             headers = self.security.get_headers()
@@ -691,8 +706,10 @@ class BinanceClient:
                         return await r.json()
                     error_text = await r.text()
                     print(f"Error closing position: {r.status} - {error_text}")
+                    self.last_close_error = self._parse_error(error_text)
         except Exception as e:
             print(f"Exception closing position: {e}")
+            self.last_close_error = {"code": None, "msg": type(e).__name__}
         return None
 
     async def ensure_symbol_settings(self, symbol: str, leverage: int = 1,
