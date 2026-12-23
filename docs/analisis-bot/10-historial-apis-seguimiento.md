@@ -93,11 +93,11 @@ dashboard, parámetros automáticos, ejecuciones de n8n y Postgres (solo lectura
 
 | # | Falta | Para qué | Estado |
 |---|---|---|---|
-| 1 | `GET /account/exposure`: posiciones y órdenes reales, con marca de huérfanas | Saber si hay algo abierto sin vigilancia | ✅ Hecho en la rama, sin desplegar |
+| 1 | `GET /account/exposure`: posiciones y órdenes reales, con marca de huérfanas | Saber si hay algo abierto sin vigilancia | ✅ Desplegado el 2026-12-23 (v1.19.0) |
 | 2 | `GET /errors`: últimos errores de Binance (código y texto) | Hoy exige entrar al servidor | Pendiente |
 | 3 | `GET /grids/closures`: cierres con motivo de falla | `failure_reason` solo está en SQLite | Pendiente |
 | 4 | `GET /account/trades`: ejecuciones con comisión y maker/taker | Medir costo real y saber quién cerró qué | Pendiente |
-| 5 | Credencial de solo lectura para el agente | La actual también permite POST/DELETE | Pendiente (nginx) |
+| 5 | Credencial de solo lectura para el agente | La actual también permite POST/DELETE | Aplazada por decisión del dueño: en fase demo se mantiene el acceso actual; revisar antes de usar dinero real |
 | 6 | Acciones (reanudar, cerrar huérfana) con aprobación por Telegram | El agente propone, el dueño aprueba con un botón | Pendiente |
 
 **Límite que se mantiene:** el agente no opera, no cancela ni cierra posiciones. El bot opera
@@ -120,3 +120,15 @@ encendido y la app abierta.
 3. **Buscar ventaja con años de velas de mainnet**, no con semanas de demo. Queda sin probar la
    reversión tras cascadas de liquidación.
 4. Dinero real solo si algo pasa los criterios del doc 05 §9. **Hoy nada los pasa.**
+
+## 6. Avance del 2026-12-23
+
+- **Exposición real:** una posición huérfana (corto ETH −0,02, no realizado +16,0) y
+  ninguna de USELESS, SKYAI ni FRAX: esas alertas de residual no dejaron posición.
+- **Órdenes zombis:** 5 en la primera lectura y 4 un minuto después: BTC a 82.387,
+  ETH a 2.421 y 2.410, y SOL a 104,46 (`4227030149`). Son compras límite MUY por encima
+  del mercado (BTC 47.354, ETH 1.524, SOL 59) vivas desde el 19-oct. Una orden real así se
+  ejecutaría al instante; parecen registros atascados del demo.
+- **Punto 1 (fallas):** corregido en `fix/cierres-sin-huerfanas-20261223`.
+- **Punto 2 (pausa por par):** no pasa, ver `11-pausa-por-par-tras-perdida.md`.
+- **Punto 3 (rebote tras caídas):** no pasa, ver `12-rebote-tras-caidas.md`.

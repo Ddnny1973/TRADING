@@ -93,6 +93,7 @@ def test_recenter_logs_marked_parent_pnl_and_passes_cost_basis():
     _insert_parent_grid()
     svc = GridService()
     svc.binance.cancel_all_open_orders = AsyncMock(return_value=True)
+    svc.binance.get_open_orders = AsyncMock(return_value=[])
     svc.binance.get_position = AsyncMock(return_value={"positionAmt": "0.002"})
     svc.binance.get_mark_price = AsyncMock(return_value={"symbol": SYMBOL, "price": "41000"})
     svc.binance.get_commission_rate = AsyncMock(return_value={"maker": Decimal("0"), "taker": Decimal("0")})

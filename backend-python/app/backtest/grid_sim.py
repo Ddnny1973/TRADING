@@ -66,6 +66,9 @@ class SimConfig:
     regime_strikes: Optional[int] = None           # None = REGIME_FILTER_STRIKES_TO_ALERT
     regime_reduce_fraction: float = 0.5
 
+    # Hipótesis doc 11: horas sin relanzar un par tras un cierre con pérdida.
+    loss_cooldown_hours: float = 0.0
+
     # Ejecución
     maker_fee: float = 0.0002
     taker_fee: float = 0.0005

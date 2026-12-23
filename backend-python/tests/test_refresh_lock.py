@@ -90,6 +90,9 @@ def test_cancel_grid_pops_lock_when_dormant(memory_db, monkeypatch):
     async def fake_place_close(symbol, qty):
         return {"orderId": "x"}
     monkeypatch.setattr(service.binance, "cancel_all_open_orders", fake_cancel_all)
+    async def fake_open_orders(symbol):
+        return []
+    monkeypatch.setattr(service.binance, "get_open_orders", fake_open_orders)
     monkeypatch.setattr(service.binance, "get_position", fake_get_position)
     monkeypatch.setattr(service.binance, "place_market_close", fake_place_close)
 
