@@ -869,5 +869,9 @@ Números y método en `docs/analisis-bot/10-historial-apis-seguimiento.md`.
   `RECENTER_FAILED` y `ZOMBIE_ORDERS`. `RESIDUAL_POSITION` relee hasta 4 veces antes de avisar.
 - **WF2:** con el kill-switch activo no avisa ni relanza WF1 cada 15 min. Queda el aviso de la
   corrida de WF1 de cada 4 h. Si no se puede consultar el estado, actúa como antes.
+- **WF1 (rama `fix/aviso-kill-switch-wf1-20261223`):** el rechazo "Kill-switch ENGAGED" ya no se
+  trata como error: avisa "BOT EN PAUSA" con la instrucción de `/reanudar` y no llama al LLM de
+  diagnóstico. Depende de ese texto del backend: si cambia en `create_grid`, ajustar
+  `Interpret Grid Result`.
 - **Hipótesis descartadas ese día:** pausa por par tras pérdida (doc 11) y rebote tras caídas
   (doc 12). Van cinco ideas de estrategia sin ventaja demostrada, además de los ajustes del grid.
