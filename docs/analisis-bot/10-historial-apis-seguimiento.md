@@ -84,7 +84,8 @@ perdido en los cierres casi se cancelan.
 - **Aviso "GRID CERRADO" y relanzamiento (PR 33): verificados** en el cierre de SKYAI del
   2026-12-23 07:56 UTC. El aviso muestra "PnL Total: N/A".
 - **Con el kill-switch activo, WF1 se relanza cada 15 min** y manda un error por Telegram al
-  chat de respaldo `1060878323`, que **no es el del dueño**, además de gastar llamadas al LLM.
+  chat de respaldo `1060878323`, que **no es el del dueño**, además de gastar llamadas al LLM. (Desde el 2026-12-24 el chat de
+  respaldo es el de Daniel.)
 
 ## 3. APIs: qué hay y qué falta
 

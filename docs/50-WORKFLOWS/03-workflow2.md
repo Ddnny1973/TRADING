@@ -161,7 +161,7 @@ Cuando todos los grids están procesados → `Monitor cycle complete` (noOp).
 ```
 BACKEND_URL=http://backend-python:8000
 N8N_BLOCK_ENV_ACCESS_IN_NODE=false
-TELEGRAM_CHAT_ID=1060878323
+TELEGRAM_CHAT_ID=1561962049
 ```
 
 ---

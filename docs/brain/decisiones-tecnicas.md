@@ -7,7 +7,7 @@ tags: [decisiones, ia, alcance]
 related:
   - "[[_index]]"
   - "[[n8n-sync-y-gotchas]]"
-updated: 2026-12-23
+updated: 2026-12-24
 owner: dueño del repo
 ---
 
@@ -55,7 +55,8 @@ Workflow 1 puede correr por **schedule** (cron) o por **trigger externo**
 ese nodo nunca se ejecuta en ese camino. Fix: envolver esas referencias con
 `$if($('WF-Trigger-Externo').isExecuted, <valor real>, <default>)` en todos
 los nodos que arman `chatId`/`balance`/`symbol` y en las notificaciones de
-Telegram (default de `chatId` cuando no hay trigger externo: `1060878323`).
+Telegram (default de `chatId` cuando no hay trigger externo: `1561962049`, el
+chat de Daniel, desde el 2026-12-24; antes era `1060878323`).
 Aplica el mismo patrón si se agregan nuevos triggers de entrada a WF1 en el
 futuro — cualquier expresión que dependa de un nodo trigger opcional debe
 chequear `isExecuted` primero.
@@ -67,7 +68,7 @@ Telegram fallaba con `Bad Request: chat_id is empty`. Pasó con el grid de ZEC
 (26-oct 18:55): el grid se creó, pero la ejecución terminó en error y se
 perdieron el aviso y el registro de la opinión del LLM en
 `bot_health_events`. Fix en los 5 nodos Telegram de WF1:
-`($('WF-Trigger-Externo').isExecuted && $('WF-Trigger-Externo').item.json.chatId) || '1060878323'`,
+`($('WF-Trigger-Externo').isExecuted && $('WF-Trigger-Externo').item.json.chatId) || '1561962049'`,
 más `onError: continueRegularOutput` para que un aviso caído no corte el resto
 de la ejecución. Regla: el default debe cubrir "trigger no ejecutado" **y**
 "trigger ejecutado sin el campo".
@@ -836,7 +837,8 @@ Comprobado en n8n: `updatedAt` 2026-11-27 01:29 UTC, el aviso con `\\n` y `onErr
 6 nodos de Telegram. **Verificado en un cierre real** (SKYAI,
 2026-12-23 07:56 UTC): el mensaje "GRID CERRADO" salió y lanzó WF1. Queda un defecto menor: muestra
 "PnL Total: N/A". Al volver a funcionar el relanzamiento, WF1 usará su chat de respaldo
-(`1060878323`), porque WF2 no le pasa `chatId`; conviene confirmar que es el chat deseado.
+porque WF2 no le pasa `chatId`. **2026-12-24:** por decisión de Daniel ese chat pasa de
+`1060878323` (otra persona) a `1561962049` (el suyo), solo a él.
 
 ## Estado al 2026-12-23: historial sin ventaja, kill-switch y grid de ENA sin dueño
 
@@ -869,7 +871,7 @@ Números y método en `docs/analisis-bot/10-historial-apis-seguimiento.md`.
   `RECENTER_FAILED` y `ZOMBIE_ORDERS`. `RESIDUAL_POSITION` relee hasta 4 veces antes de avisar.
 - **WF2:** con el kill-switch activo no avisa ni relanza WF1 cada 15 min. Queda el aviso de la
   corrida de WF1 de cada 4 h. Si no se puede consultar el estado, actúa como antes.
-- **WF1 (rama `fix/aviso-kill-switch-wf1-20261223`):** el rechazo "Kill-switch ENGAGED" ya no se
+- **WF1 (en `main` desde el 2026-12-23):** el rechazo "Kill-switch ENGAGED" ya no se
   trata como error: avisa "BOT EN PAUSA" con la instrucción de `/reanudar` y no llama al LLM de
   diagnóstico. Depende de ese texto del backend: si cambia en `create_grid`, ajustar
   `Interpret Grid Result`.
